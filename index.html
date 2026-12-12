@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#07131d">
+<title>BLACK TIDE - Mobile Prototype</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07131d;color:#fff;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;top:env(safe-area-inset-top,10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 5px #000}
+.panel{background:#07131dcc;border:1px solid #ffffff2a;border-radius:12px;padding:9px 12px;font-size:12px;line-height:1.5;backdrop-filter:blur(6px)}
+#title{font-size:15px;letter-spacing:2px;font-weight:800}#hint{max-width:48%;text-align:right}
+#controls{position:fixed;inset:0;pointer-events:none}
+#stick{position:absolute;left:22px;bottom:calc(24px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:#d8e9f022;border:2px solid #ffffff55;pointer-events:auto;touch-action:none}
+#nub{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:#d8e9f077;border:2px solid #ffffff99}
+.actions{position:absolute;right:18px;bottom:calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,64px);gap:10px;pointer-events:auto}
+button{width:64px;height:64px;border-radius:50%;border:1px solid #ffffff88;background:#102c40dd;color:white;font-weight:700;font-size:12px;touch-action:none;box-shadow:0 3px 12px #0008}
+button:active{background:#28769a}#dodge{grid-column:1 / 3;justify-self:end;width:58px;height:58px;background:#493c28dd}
+#message{position:fixed;left:50%;top:24%;transform:translateX(-50%);padding:9px 15px;background:#06121dcc;border:1px solid #ffffff33;border-radius:10px;font-size:13px;white-space:nowrap;pointer-events:none}
+#rotate{display:none;position:fixed;inset:0;background:#07131d;z-index:5;align-items:center;justify-content:center;text-align:center;padding:30px}
+@media (orientation:portrait){#rotate{display:flex}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+ <div class="panel"><div id="title">BLACK TIDE</div><div>AZURE SEA / PROTOTYPE</div><div>HP <span id="hp">100</span>　敵 <span id="enemyhp">100</span></div></div>
+ <div class="panel" id="hint">左スティック：移動<br>右側：攻撃・銃・回避</div>
+</div>
+<div id="message">島の訓練場 — 敵に近づいて攻撃しよう</div>
+<div id="controls">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="actions">
+  <button id="slash">剣撃</button><button id="gun">銃撃</button>
+  <button id="dodge">回避</button>
+ </div>
+</div>
+<div id="rotate">📱<br><br>BLACK TIDE は横画面で遊べます。<br>スマートフォンを横向きにしてください。</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+const host=document.getElementById('game');
+if(!window.THREE){document.getElementById('message').textContent='3Dエンジンを読み込めません。インターネット接続を確認してください。';return;}
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x8eb5c4); scene.fog=new THREE.Fog(0x8eb5c4,35,115);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,300);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.7)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd8efff,0x45513b,2));
+const sun=new THREE.DirectionalLight(0xffedcf,2.3); sun.position.set(-20,35,15); sun.castShadow=true; scene.add(sun);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ocean=new THREE.Mesh(new THREE.PlaneGeometry(260,260,40,40),mat(0x17617a,.35)); ocean.rotation.x=-Math.PI/2; ocean.position.y=-.7; scene.add(ocean);
+const island=new THREE.Mesh(new THREE.CylinderGeometry(19,24,3,48),mat(0x92764a)); island.position.set(0,-.1,0); island.receiveShadow=true; scene.add(island);
+const grass=new THREE.Mesh(new THREE.CylinderGeometry(18.7,22.8,1.2,48),mat(0x526e43)); grass.position.set(0,1.35,0); grass.receiveShadow=true; scene.add(grass);
+const sand=new THREE.Mesh(new THREE.CylinderGeometry(20,24,1,48),mat(0xc1a477)); sand.position.set(0,.8,0); scene.add(sand);
+function box(w,h,d,m,x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+function tree(x,z,s=1){let trunk=new THREE.Mesh(new THREE.CylinderGeometry(.22,.35,2*s,8),mat(0x60442c));trunk.position.set(x,2*s,z);scene.add(trunk);let crown=new THREE.Mesh(new THREE.ConeGeometry(1.3*s,3*s,8),mat(0x315c42));crown.position.set(x,4*s,z);crown.castShadow=true;scene.add(crown)}
+for(let i=0;i<14;i++){let a=i/14*Math.PI*2;tree(Math.cos(a)*14,Math.sin(a)*14,.8+(i%3)*.12)}
+// ship docked beside island
+const ship= new THREE.Group(); scene.add(ship); ship.position.set(-10,0,8); ship.rotation.y=.45;
+let hull=new THREE.Mesh(new THREE.BoxGeometry(5,1.3,11),mat(0x4b3024));hull.position.y=.7;ship.add(hull);
+let deck=new THREE.Mesh(new THREE.BoxGeometry(4.8,.25,9.8),mat(0x9a7549));deck.position.y=1.45;ship.add(deck);
+let mast=new THREE.Mesh(new THREE.CylinderGeometry(.16,.22,8,8),mat(0x543b29));mast.position.set(0,5.4,0);ship.add(mast);
+let sail=new THREE.Mesh(new THREE.PlaneGeometry(4.2,4.5),new THREE.MeshStandardMaterial({color:0xe3dfc8,side:THREE.DoubleSide}));sail.position.set(0,5.7,0);ship.add(sail);
+for(let z=-4;z<=4;z+=2)box(.16,.8,.16,mat(0x30251d),-2.2,1.9,z+8);
+const player=new THREE.Group();scene.add(player);player.position.set(0,2,6);
+const body= new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,4,8),mat(0x263d4c));body.position.y=1.15;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),mat(0xc99b78));head.position.y=2.05;player.add(head);
+const coat=new THREE.Mesh(new THREE.BoxGeometry(1.1,.18,.18),mat(0x9c793e));coat.position.set(0,1.4,-.35);player.add(coat);
+const enemy=new THREE.Group();scene.add(enemy);enemy.position.set(4,2,-2);
+let eb=new THREE.Mesh(new THREE.CapsuleGeometry(.5,.95,4,8),mat(0x782f2b));eb.position.y=1.1;eb.castShadow=true;enemy.add(eb);
+let eh=new THREE.Mesh(new THREE.SphereGeometry(.33,16,12),mat(0xb88b70));eh.position.y=2;enemy.add(eh);
+let sword=new THREE.Mesh(new THREE.BoxGeometry(.09,.09,1.5),mat(0xc8d2d7,.25));sword.position.set(.55,1.25,-.45);player.add(sword);
+const rocks=[[-8,-5],[9,5],[7,-9],[-9,7]];rocks.forEach(([x,z])=>{let r=new THREE.Mesh(new THREE.DodecahedronGeometry(1.1),mat(0x77786b));r.position.set(x,2,z);r.scale.y=.8;scene.add(r)});
+let hp=100, enemyhp=100, joy={x:0,y:0}, last=0, attackAnim=0, dodge=0;
+const hpEl=document.getElementById('hp'), ehpEl=document.getElementById('enemyhp'), msg=document.getElementById('message');
+function updateHud(){hpEl.textContent=hp;ehpEl.textContent=enemyhp}
+function attack(){if(enemyhp<=0){msg.textContent='敵を倒した！ BLACK TIDE の試作品';return}let d=player.position.distanceTo(enemy.position);if(d<5){enemyhp=Math.max(0,enemyhp-25);enemy.rotation.y+=.35;msg.textContent=enemyhp===0?'敵を撃破！':'剣撃が命中！';}else msg.textContent='敵に近づこう（距離 '+d.toFixed(1)+'m）';attackAnim=.22;updateHud()}
+function shoot(){if(enemyhp<=0)return;let d=player.position.distanceTo(enemy.position);if(d<18){enemyhp=Math.max(0,enemyhp-18);msg.textContent='銃弾が命中！';}else msg.textContent='射程外！敵に照準を合わせて近づこう';updateHud()}
+function evade(){dodge=.32;msg.textContent='回避！'}
+document.getElementById('slash').addEventListener('pointerdown',e=>{e.preventDefault();attack()});
+document.getElementById('gun').addEventListener('pointerdown',e=>{e.preventDefault();shoot()});
+document.getElementById('dodge').addEventListener('pointerdown',e=>{e.preventDefault();evade()});
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');let active=false,pid=null;
+function stickMove(e){let r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy),max=42;if(len>max){dx=dx/len*max;dy=dy/len*max}joy.x=dx/max;joy.y=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{active=true;pid=e.pointerId;stick.setPointerCapture(pid);stickMove(e)});
+stick.addEventListener('pointermove',e=>{if(active&&e.pointerId===pid)stickMove(e)});
+function resetStick(){active=false;joy={x:0,y:0};nub.style.transform='translate(0,0)'}
+stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+let yaw=0;
+function resize(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}
+addEventListener('resize',resize);
+const clock=new THREE.Clock();
+function animate(){requestAnimationFrame(animate);let dt=Math.min(clock.getDelta(),.04);
+let forward=-joy.y,side=joy.x,mag=Math.hypot(forward,side);
+if(mag>.08){let angle=Math.atan2(side,forward);player.rotation.y=angle;yaw=angle;let speed=dodge>0?10:5.5;player.position.x+=Math.sin(angle)*speed*dt;player.position.z+=Math.cos(angle)*speed*dt;}
+player.position.x=THREE.MathUtils.clamp(player.position.x,-17,17);player.position.z=THREE.MathUtils.clamp(player.position.z,-17,17);
+if(dodge>0){dodge-=dt;player.position.z-=Math.cos(player.rotation.y)*9*dt;player.position.x-=Math.sin(player.rotation.y)*9*dt}
+if(attackAnim>0){attackAnim-=dt;sword.rotation.x=-1.4}
+else sword.rotation.x=0;
+let target=new THREE.Vector3(player.position.x,player.position.y+2.5,player.position.z);
+let camOffset=new THREE.Vector3(0,5.5,9).applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y);
+let desired=target.clone().add(camOffset);camera.position.lerp(desired,.09);camera.lookAt(target);
+enemy.lookAt(player.position.x,enemy.position.y,player.position.z);
+renderer.render(scene,camera)}
+animate();
+})();
+</script>
+</body></html>
